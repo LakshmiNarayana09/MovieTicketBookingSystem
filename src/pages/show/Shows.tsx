@@ -1,9 +1,8 @@
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import useShows from "../../hooks/useShows";
-import { useEffect } from "react";
 
 import { getMovies } from "../../apis/movieApi";
 import { getTheatres } from "../../apis/theatreApi";
@@ -13,7 +12,6 @@ import ConfirmModal from "../../components/ConfirmModel";
 import type { Movie } from "../../types/Movie";
 import type { Theatre } from "../../types/Theatre";
 import type { Show } from "../../types/Show";
-import MovieCard from "../../components/MovieCard";
 
 function Shows() {
   const navigate = useNavigate();
@@ -32,23 +30,17 @@ function Shows() {
   const [date, setDate] = useState("");
   const [showTime, setShowTime] = useState("All");
 
-  const [deleteId, setDeleteId] = useState<string | null>(
-    null
-  );
-
-  const [deleteShowName, setDeleteShowName] =
-    useState("");
-
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteShowName, setDeleteShowName] = useState("");
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [moviesData, theatresData] =
-          await Promise.all([
-            getMovies(),
-            getTheatres(),
-          ]);
+        const [moviesData, theatresData] = await Promise.all([
+          getMovies(),
+          getTheatres(),
+        ]);
 
         setMovies(moviesData);
         setTheatres(theatresData);
@@ -63,10 +55,22 @@ function Shows() {
     fetchData();
   }, []);
 
+  const nowShowingMovies = useMemo(() => {
+    return movies.filter(
+      (movie) => movie.status === "Now Showing"
+    );
+  }, [movies]);
+
+  const getMovie = (movieId: string) => {
+    return movies.find(
+      (movie) => movie.id === movieId
+    );
+  };
+
   const getMovieName = (movieId: string) => {
     return (
-      movies.find((movie) => movie.id === movieId)
-        ?.name ?? "Unknown Movie"
+      getMovie(movieId)?.name ??
+      "Unknown Movie"
     );
   };
 
@@ -78,26 +82,39 @@ function Shows() {
     );
   };
 
-  const showTimes = [
-    "All",
-    ...new Set(
-      shows.map((show) => show.showTime)
-    ),
-  ];
+  const showTimes = useMemo(() => {
+    return [
+      "All",
+      ...new Set(
+        shows.map((show) => show.showTime)
+      ),
+    ];
+  }, [shows]);
 
   const filteredShows = useMemo(() => {
+    const searchText = search.toLowerCase().trim();
+
     return shows.filter((show) => {
-      const movieName = getMovieName(
-        show.movieId
-      ).toLowerCase();
+      const movie = getMovie(show.movieId);
+
+      if (!movie) {
+        return false;
+      }
+
+      if (movie.status !== "Now Showing") {
+        return false;
+      }
+
+      const movieName = movie.name.toLowerCase();
 
       const theatreName = getTheatreName(
         show.theatreId
       ).toLowerCase();
 
       const searchMatch =
-        movieName.includes(search.toLowerCase()) ||
-        theatreName.includes(search.toLowerCase());
+        !searchText ||
+        movieName.includes(searchText) ||
+        theatreName.includes(searchText);
 
       const dateMatch =
         !date || show.date === date;
@@ -121,6 +138,14 @@ function Shows() {
     showTime,
   ]);
 
+  const moviesWithoutShows = useMemo(() => {
+    return nowShowingMovies.filter((movie) => {
+      return !shows.some(
+        (show) => show.movieId === movie.id
+      );
+    });
+  }, [nowShowingMovies, shows]);
+
   const handleEdit = (show: Show) => {
     navigate(`/shows/${show.id}/edit`);
   };
@@ -141,18 +166,6 @@ function Shows() {
         show.theatreId
       )}`
     );
-  };
-
-  const handleView = (movie: Movie) => {
-    navigate(`/movies/${movie.id}`);
-  };
-
-  const handleEdit1 = (movie: Movie) => {
-    navigate(`/movies/${movie.id}/edit`);
-  };
-
-  const handleDelete1 = (id: string) => {
-    console.log("Delete movie:", id);
   };
 
 
@@ -215,41 +228,148 @@ function Shows() {
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
           <div>
-            <div className="flex items-center justify-between h-[60px] mb-[20px]">
-              <h1 className="text-3xl font-bold text-slate-900">
-                Shows
-              </h1>
-              <button
-                type="button"
-                onClick={() => navigate("/shows/add")}
-                className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
-              >
-                + Add Show
-              </button>
-            </div>
+            <h1 className="text-3xl font-bold text-slate-900">
+              Shows
+            </h1>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {movies
-                .filter((movie) => movie.status === "Now Showing")
-                .map((movie) => (
-                  <MovieCard
-                    key={movie.id}
-                    movie={movie}
-                    onView={handleView}
-                    onEdit={handleEdit1}
-                    onDelete={handleDelete1}
-                  />
-                ))}
-            </div>
-
-            <p className="mt-1 text-slate-500 mt-[20px]">
-              Manage movie shows
+            <p className="mt-1 text-slate-500">
+              Manage shows for now showing movies
             </p>
           </div>
 
-          
+          <button
+            type="button"
+            onClick={() => navigate("/shows/add")}
+            className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+          >
+            + Add Show
+          </button>
 
         </div>
+
+        {nowShowingMovies.length > 0 && (
+          <div className="mb-8 rounded-xl bg-white p-5 shadow-sm">
+
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-800">
+                  Now Showing Movies
+                </h2>
+
+                <p className="text-sm text-slate-500">
+                  Movies currently available for shows
+                </p>
+              </div>
+
+              <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-700">
+                {nowShowingMovies.length} Movies
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+              {nowShowingMovies.map((movie) => {
+                const hasShow = shows.some(
+                  (show) =>
+                    show.movieId === movie.id
+                );
+
+                return (
+                  <div
+                    key={movie.id}
+                    className="rounded-lg border border-slate-200 p-4"
+                  >
+
+                    <div className="flex items-start gap-3">
+
+                      <img
+                        src={movie.posterUrl}
+                        alt={movie.name}
+                        className="h-20 w-14 rounded object-cover"
+                      />
+
+                      <div className="min-w-0 flex-1">
+
+                        <h3 className="truncate font-semibold text-slate-800">
+                          {movie.name}
+                        </h3>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          {movie.language}
+                        </p>
+
+                        <span
+                          className={`mt-2 inline-block rounded-full px-2 py-1 text-xs font-medium ${
+                            hasShow
+                              ? "bg-green-100 text-green-700"
+                              : "bg-yellow-100 text-yellow-700"
+                          }`}
+                        >
+                          {hasShow
+                            ? "Show Available"
+                            : "No Show Added"}
+                        </span>
+
+                      </div>
+
+                    </div>
+
+                    {!hasShow && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(
+                            `/shows/add?movieId=${movie.id}`
+                          )
+                        }
+                        className="mt-3 w-full rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                      >
+                        Add Show
+                      </button>
+                    )}
+
+                  </div>
+                );
+              })}
+
+            </div>
+
+          </div>
+        )}
+
+        {moviesWithoutShows.length > 0 && (
+          <div className="mb-8 rounded-xl border border-yellow-200 bg-yellow-50 p-5">
+
+            <h2 className="font-semibold text-yellow-800">
+              Movies Without Shows
+            </h2>
+
+            <p className="mt-1 text-sm text-yellow-700">
+              These Now Showing movies do not have any
+              theatre shows yet.
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+
+              {moviesWithoutShows.map((movie) => (
+                <button
+                  key={movie.id}
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      `/shows/add?movieId=${movie.id}`
+                    )
+                  }
+                  className="rounded-lg border border-yellow-300 bg-white px-3 py-2 text-sm font-medium text-yellow-800 hover:bg-yellow-100"
+                >
+                  + {movie.name}
+                </button>
+              ))}
+
+            </div>
+
+          </div>
+        )}
 
         <div className="mb-8 rounded-xl bg-white p-5 shadow-sm">
 
@@ -312,6 +432,7 @@ function Shows() {
           </div>
 
           <div className="mt-4 flex justify-end">
+
             <button
               type="button"
               onClick={clearFilters}
@@ -319,37 +440,47 @@ function Shows() {
             >
               Clear Filters
             </button>
+
           </div>
 
         </div>
 
         <div className="mb-4">
           <p className="text-sm text-slate-500">
-            Showing {filteredShows.length} of{" "}
-            {shows.length} shows
+            Showing{" "}
+            <span className="font-semibold text-slate-700">
+              {filteredShows.length}
+            </span>{" "}
+            Now Showing movie shows
           </p>
         </div>
 
         {filteredShows.length === 0 ? (
+
           <div className="rounded-xl bg-white p-10 text-center shadow-sm">
 
             <h2 className="text-lg font-semibold text-slate-800">
-              No shows found
+              No Now Showing shows found
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
               Try changing your search or filters.
             </p>
 
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white"
-            >
-              Clear Filters
-            </button>
+            {nowShowingMovies.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate("/shows/add")
+                }
+                className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                Add Show
+              </button>
+            )}
 
           </div>
+
         ) : (
 
           <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
@@ -406,15 +537,11 @@ function Shows() {
                   >
 
                     <td className="px-5 py-4 font-medium text-slate-800">
-                      {getMovieName(
-                        show.movieId
-                      )}
+                      {getMovieName(show.movieId)}
                     </td>
 
                     <td className="px-5 py-4 text-slate-600">
-                      {getTheatreName(
-                        show.theatreId
-                      )}
+                      {getTheatreName(show.theatreId)}
                     </td>
 
                     <td className="px-5 py-4 text-slate-600">
@@ -444,7 +571,9 @@ function Shows() {
                         <button
                           type="button"
                           onClick={() =>
-                            navigate(`/shows/${show.id}/book`)
+                            navigate(
+                              `/shows/${show.id}/book`
+                            )
                           }
                           className="rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
                         >
@@ -484,6 +613,7 @@ function Shows() {
             </table>
 
           </div>
+
         )}
 
         {deleteId && (
