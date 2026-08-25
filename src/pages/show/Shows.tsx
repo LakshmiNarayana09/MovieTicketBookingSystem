@@ -13,6 +13,7 @@ import ConfirmModal from "../../components/ConfirmModel";
 import type { Movie } from "../../types/Movie";
 import type { Theatre } from "../../types/Theatre";
 import type { Show } from "../../types/Show";
+import MovieCard from "../../components/MovieCard";
 
 function Shows() {
   const navigate = useNavigate();
@@ -142,6 +143,19 @@ function Shows() {
     );
   };
 
+  const handleView = (movie: Movie) => {
+    navigate(`/movies/${movie.id}`);
+  };
+
+  const handleEdit1 = (movie: Movie) => {
+    navigate(`/movies/${movie.id}/edit`);
+  };
+
+  const handleDelete1 = (id: string) => {
+    console.log("Delete movie:", id);
+  };
+
+
   const handleConfirmDelete = async () => {
     if (!deleteId) {
       return;
@@ -201,22 +215,39 @@ function Shows() {
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
           <div>
-            <h1 className="text-3xl font-bold text-slate-900">
-              Shows
-            </h1>
+            <div className="flex items-center justify-between h-[60px] mb-[20px]">
+              <h1 className="text-3xl font-bold text-slate-900">
+                Shows
+              </h1>
+              <button
+                type="button"
+                onClick={() => navigate("/shows/add")}
+                className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+              >
+                + Add Show
+              </button>
+            </div>
 
-            <p className="mt-1 text-slate-500">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {movies
+                .filter((movie) => movie.status === "Now Showing")
+                .map((movie) => (
+                  <MovieCard
+                    key={movie.id}
+                    movie={movie}
+                    onView={handleView}
+                    onEdit={handleEdit1}
+                    onDelete={handleDelete1}
+                  />
+                ))}
+            </div>
+
+            <p className="mt-1 text-slate-500 mt-[20px]">
               Manage movie shows
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate("/shows/add")}
-            className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
-          >
-            + Add Show
-          </button>
+          
 
         </div>
 
